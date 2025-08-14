@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>MusicX - User Panel</title>
+    <style>
+        /* CSS Reset & Base Styles */
+        :root {
+            --primary-color: #1DB954;
+            --primary-hover: #1ED760;
+            --background-dark: #121212;
+            --surface-dark: #181818;
+            --text-dark: #FFFFFF;
+            --text-secondary-dark: #b3b3b3;
+            --background-light: #F0F0F0;
+            --surface-light: #FFFFFF;
+            --text-light: #000000;
+            --text-secondary-light: #535353;
+            --shadow-light: rgba(0, 0, 0, 0.1);
+            --shadow-dark: rgba(0, 0, 0, 0.5);
+            --font-family: 'Helvetica Neue', Arial, sans-serif;
+            --bottom-player-height: 0px; /* JS will update this */
+        }
+
+        html {
+            box-sizing: border-box;
+            font-family: var(--font-family);
+        }
+
+        *, *:before, *:after {
+            box-sizing: inherit;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--background-dark);
+            color: var(--text-dark);
+            transition: background-color 0.3s, color 0.3s;
+            padding-bottom: calc(var(--bottom-player-height) + 20px); /* Space for player */
+        }
+
+        body.light-mode {
+            --background-dark: var(--background-light);
+            --surface-dark: var(--surface-light);
+            --text-dark: var(--text-light);
+            --text-secondary-dark: var(--text-secondary-light);
+            --shadow-dark: var(--shadow-light);
+        }
+        
+        /* Entry Loader */
+        .loader-wrapper {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--background-dark);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            transition: opacity 0.5s ease, visibility 0.5s ease;
+        }
+
+        .loader-wrapper.hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .loader-logo {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: var(--primary-color);
+        }
+
+        .loader-text {
+            margin-top: 1rem;
+            color: var(--text-secondary-dark);
+        }
+
+        /* General UI Components */
+        .app-container {
+            padding: 1rem;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+        
+        .search-bar {
+            flex-grow: 1;
+            margin-right: 1rem;
+            position: relative;
+        }
+
+        .search-bar input {
+            width: 100%;
+            padding: 0.75rem 1rem 0.75rem 2.5rem;
+            border-radius: 50px;
+            border: none;
+            background-color: var(--surface-dark);
+            color: var(--text-dark);
+            font-size: 1rem;
+        }
+
+        .search-bar .search-icon {
+            position: absolute;
+            left: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-secondary-dark);
+        }
+
+        .theme-switcher {
+            background: var(--surface-dark);
+            border: none;
+            color: var(--text-dark);
+            padding: 0.5rem;
+            border-radius: 50%;
+            cursor: pointer;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Banner Slider */
+        .banner-slider {
+            width: 100%;
+            overflow: hidden;
+            border-radius: 10px;
+            margin-bottom: 2rem;
+            position: relative;
+        }
+
+        .banner-slides {
+            display: flex;
+            transition: transform 0.5s ease-in-out;
+        }
+
+        .banner-slide {
+            min-width: 100%;
+        }
+
+        .banner-slide img {
+            width: 100%;
+            display: block;
+        }
+        
+        /* Song Sections */
+        .song-section {
+            margin-bottom: 2rem;
+        }
+
+        .section-title {
+            font-size: 1.5rem;
+            font-weight: bold;
+            margin-bottom: 1rem;
+        }
+
+        .song-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 1rem;
+        }
+        
+        .song-item {
+            background-color: transparent;
+            border-radius: 8px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        
+        .song-item:hover {
+            background-color: var(--surface-dark);
+        }
+
+        .song-item-banner {
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            object-fit: cover;
+            border-radius: 8px;
+        }
+
+        .song-item-info {
+            padding: 0.75rem 0.5rem;
+        }
+
+        .song-item-title {
+            font-weight: bold;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: var(--text-dark);
+        }
+
+        .song-item-artist {
+            font-size: 0.85rem;
+            color: var(--text-secondary-dark);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        /* Bottom Sheet Player */
+        .bottom-sheet-player {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background-color: var(--surface-dark);
+            border-top-left-radius: 20px;
+            border-top-right-radius: 20px;
+            transform: translateY(100%);
+            transition: transform 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+            z-index: 1000;
+            padding: 1.5rem;
+            box-shadow: 0 -5px 20px var(--shadow-dark);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .bottom-sheet-player.active {
+            transform: translateY(0);
+        }
+
+        .player-album-art {
+            width: 60vw;
+            height: 60vw;
+            max-width: 250px;
+            max-height: 250px;
+            border-radius: 50%;
+            margin: 0 auto 1.5rem;
+            object-fit: cover;
+            box-shadow: 0 5px 25px var(--shadow-dark);
+            animation: rotate 12s linear infinite;
+            animation-play-state: paused;
+        }
+        
+        .player-album-art.playing {
+            animation-play-state: running;
+        }
+        
+        @keyframes rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .player-song-info {
+            text-align: center;
+            margin-bottom: 1.5rem;
+        }
+        
+        .player-song-title {
+            font-size: 1.4rem;
+            font-weight: bold;
+        }
+        
+        .player-song-artist {
+            font-size: 1rem;
+            color: var(--text-secondary-dark);
+        }
+
+        .player-progress {
+            margin-bottom: 1rem;
+        }
+
+        .progress-bar {
+            width: 100%;
+            -webkit-appearance: none;
+            appearance: none;
+            height: 5px;
+            background: #404040;
+            border-radius: 5px;
+            outline: none;
+            cursor: pointer;
+        }
+        
+        .progress-bar::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 15px;
+            height: 15px;
+            background: var(--primary-color);
+            border-radius: 50%;
+            cursor: pointer;
+        }
+        
+        .progress-bar::-moz-range-thumb {
+            width: 15px;
+            height: 15px;
+            background: var(--primary-color);
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .progress-time {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            color: var(--text-secondary-dark);
+            margin-top: 0.25rem;
+        }
+        
+        .player-controls {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+        }
+
+        .player-controls .ctrl-button {
+            background: none;
+            border: none;
+            color: var(--text-dark);
+            font-size: 1.8rem;
+            cursor: pointer;
+        }
+        
+        .player-controls .play-pause {
+            font-size: 3rem;
+            width: 60px;
+            height: 60px;
+            background-color: var(--primary-color);
+            color: var(--background-dark);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .player-controls .like-button.liked {
+            color: var(--primary-color);
+        }
+
+        /* Modal Styles */
+        .modal {
+            position: fixed;
+            z-index: 2000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.6);
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background-color: var(--surface-dark);
+            margin: auto;
+            padding: 20px;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 500px;
+            position: relative;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            color: var(--text-secondary-dark);
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        
+        /* Premium Modal */
+        #premiumModalContent {
+            text-align: center;
+        }
+
+        .plan {
+            border: 1px solid #404040;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            cursor: pointer;
+        }
+        
+        .plan:hover {
+            border-color: var(--primary-color);
+        }
+
+        .plan h3 { color: var(--primary-color); }
+        .plan p { color: var(--text-secondary-dark); }
+        .plan .price { font-size: 1.5rem; font-weight: bold; color: var(--text-dark); }
+
+        /* Payment Modal */
+        #paymentModalContent img {
+            max-width: 100%;
+            height: auto;
+            margin: 1rem 0;
+            border-radius: 8px;
+        }
+        
+        #paymentModalContent .upi-info {
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin-bottom: 1rem;
+        }
+        
+        .upload-btn-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            cursor: pointer;
+            background-color: var(--primary-color);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 5px;
+            margin: 1rem 0;
+        }
+
+        .upload-btn-wrapper input[type=file] {
+            font-size: 100px;
+            position: absolute;
+            left: 0;
+            top: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+         .btn {
+            padding: 0.75rem 1.5rem;
+            border-radius: 5px;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1rem;
+        }
+        .btn-primary {
+            background-color: var(--primary-color);
+            color: white;
+        }
+        
+        /* Ads */
+        .bottom-banner-ad {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            z-index: 998;
+            background-color: #111;
+            text-align: center;
+        }
+        
+        .popup-ad-modal .modal-content {
+            padding: 0;
+            background: transparent;
+        }
+        
+        .hidden { display: none !important; }
+        
+        @media (min-width: 768px) {
+            .song-grid {
+                grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            }
+
+            .bottom-sheet-player {
+                width: 400px;
+                left: 50%;
+                transform: translate(-50%, 100%);
+                border-radius: 20px;
+            }
+
+            .bottom-sheet-player.active {
+                transform: translate(-50%, 0);
+            }
+        }
+    </style>
+</head>
+<body>
+    
+    <!-- Entry Loader Screen -->
+    <div class="loader-wrapper" id="loaderWrapper">
+        <div class="loader-logo">MusicX</div>
+        <p class="loader-text" id="loaderText">Tap anywhere to start</p>
+    </div>
+
+    <!-- ========= USER PANEL ========= -->
+    <div class="app-container" id="appContainer">
+        <header class="top-bar">
+            <div class="search-bar">
+                <span class="search-icon">&#128269;</span>
+                <input type="text" id="searchInput" placeholder="Search for songs, artists...">
+            </div>
+            <button class="theme-switcher" id="themeSwitcher" aria-label="Toggle Dark/Light Mode">
+                &#9728; <!-- Sun icon -->
+            </button>
+        </header>
+
+        <main>
+            <!-- Promotional Banner -->
+            <div class="banner-slider" id="bannerSlider">
+                <div class="banner-slides" id="bannerSlides">
+                    <!-- Banners will be injected by JS -->
+                </div>
+            </div>
+
+            <!-- Song Sections -->
+            <div id="songSectionsContainer">
+                <!-- Sections and songs will be injected by JS -->
+            </div>
+        </main>
+    </div>
+
+    <!-- ========= PLAYER & MODALS ========= -->
+
+    <!-- Bottom Sheet Player -->
+    <div class="bottom-sheet-player" id="bottomSheetPlayer">
+        <div id="playerHandle" style="width: 40px; height: 5px; background: #555; border-radius: 3px; margin: -1rem auto 1rem; cursor: pointer;"></div>
+        <img src="" alt="Album Art" class="player-album-art" id="playerAlbumArt">
+        <div class="player-song-info">
+            <p class="player-song-title" id="playerSongTitle">Not Playing</p>
+            <p class="player-song-artist" id="playerSongArtist">--</p>
+        </div>
+        <div class="player-progress">
+            <input type="range" class="progress-bar" id="progressBar" value="0" step="1">
+            <div class="progress-time">
+                <span id="currentTime">0:00</span>
+                <span id="totalDuration">0:00</span>
+            </div>
+        </div>
+        <div class="player-controls">
+            <button class="ctrl-button" id="prevButton">&#9664;&#9664;</button> <!-- Prev -->
+            <button class="ctrl-button like-button" id="likeButton">&#9825;</button> <!-- Heart -->
+            <button class="ctrl-button play-pause" id="playPauseButton">&#9658;</button> <!-- Play -->
+            <button class="ctrl-button" id="downloadButton">&#11015;</button> <!-- Download -->
+            <button class="ctrl-button" id="nextButton">&#9658;&#9658;</button> <!-- Next -->
+        </div>
+    </div>
+    
+    <!-- Premium Subscription Modal -->
+    <div id="premiumModal" class="modal">
+      <div class="modal-content" id="premiumModalContent">
+        <span class="modal-close" data-modal="premiumModal">&times;</span>
+        <h2>Go Premium</h2>
+        <p>Unlock all features like offline downloads and ad-free listening.</p>
+        <div id="plansContainer" style="margin-top: 20px;">
+            <!-- Plans injected by JS -->
+        </div>
+      </div>
+    </div>
+    
+    <!-- Payment Modal -->
+    <div id="paymentModal" class="modal">
+      <div class="modal-content" id="paymentModalContent">
+        <span class="modal-close" data-modal="paymentModal">&times;</span>
+        <h2 id="paymentPlanTitle"></h2>
+        <p>Scan the QR code or use the UPI ID to pay.</p>
+        <img id="paymentQrCode" src="" alt="QR Code">
+        <div class="upi-info" id="paymentUpiId"></div>
+        <p>After payment, upload a screenshot of the transaction.</p>
+        <div class="upload-btn-wrapper">
+          <button class="btn">Upload Screenshot</button>
+          <input type="file" id="screenshotInput" accept="image/*"/>
+        </div>
+        <p id="fileName" style="margin-bottom: 1rem; color: var(--text-secondary-dark)"></p>
+        <button id="submitPaymentButton" class="btn btn-primary" disabled>Submit for Approval</button>
+      </div>
+    </div>
+
+    <!-- Ad Placeholders -->
+    <div class="bottom-banner-ad" id="bottomBannerAd">
+        <!-- .Banner:-<script type="text/javascript">
+            atOptions = {
+                'key' : 'faf75f07991edb1e54fa9379df6ab278',
+                'format' : 'iframe',
+                'height' : 50,
+                'width' : 320,
+                'params' : {}
+            };
+        </script>
+        <script type="text/javascript" src="//www.highperformanceformat.com/faf75f07991edb1e54fa9379df6ab278/invoke.js"></script> -->
+        <div style="background:#333; color:white; height:50px; display:flex; align-items:center; justify-content:center;">Banner Ad Placeholder</div>
+    </div>
+    
+    <div id="popupAdModal" class="modal popup-ad-modal">
+        <div class="modal-content">
+            <!-- Pop add:-<script type='text/javascript' src='//pl27367156.profitableratecpm.com/e2/ba/c2/e2bac282b4bc01cb3ab75c85e68927bd.js'></script> -->
+            <div style="background:white; color:black; padding:20px; border-radius: 8px; text-align:center;">
+                <h3>Advertisement</h3>
+                <p>This will close in 5 seconds...</p>
+            </div>
+        </div>
+    </div>
+
+    <audio id="audioPlayer"></audio>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+    // #################### CONFIG ####################
+    
+    const APP_VERSION = "1.0.1"; // Version updated
+    console.log(`MusicX User Panel Version: ${APP_VERSION}`);
+    
+    // 🔥 Optional Firebase Configuration (keep commented out)
+    /*
+    const firebaseConfig = {
+        apiKey: "AIzaSyD0WI64R22r8zncPVb1c66ZWfxtwPY5miE",
+        authDomain: "aizoid-3f05a.firebaseapp.com",
+        databaseURL: "https://aizoid-3f05a-default-rtdb.firebaseio.com",
+        projectId: "aizoid-3f05a",
+        storageBucket: "aizoid-3f05a.firebasestorage.app",
+        messagingSenderId: "455839100220",
+        appId: "1:455839100220:web:3ef3fc2e14cc1228a7c239"
+    };
+    */
+
+    // #################### DOM ELEMENTS ####################
+
+    const dom = {
+        loaderWrapper: document.getElementById('loaderWrapper'),
+        appContainer: document.getElementById('appContainer'),
+        themeSwitcher: document.getElementById('themeSwitcher'),
+        searchInput: document.getElementById('searchInput'),
+        bannerSlides: document.getElementById('bannerSlides'),
+        songSectionsContainer: document.getElementById('songSectionsContainer'),
+        bottomSheetPlayer: document.getElementById('bottomSheetPlayer'),
+        playerAlbumArt: document.getElementById('playerAlbumArt'),
+        playerSongTitle: document.getElementById('playerSongTitle'),
+        playerSongArtist: document.getElementById('playerSongArtist'),
+        progressBar: document.getElementById('progressBar'),
+        currentTime: document.getElementById('currentTime'),
+        totalDuration: document.getElementById('totalDuration'),
+        playPauseButton: document.getElementById('playPauseButton'),
+        prevButton: document.getElementById('prevButton'),
+        nextButton: document.getElementById('nextButton'),
+        likeButton: document.getElementById('likeButton'),
+        downloadButton: document.getElementById('downloadButton'),
+        audioPlayer: document.getElementById('audioPlayer'),
+        modals: {
+            premium: document.getElementById('premiumModal'),
+            payment: document.getElementById('paymentModal'),
+            popupAd: document.getElementById('popupAdModal')
+        },
+        plansContainer: document.getElementById('plansContainer'),
+        paymentPlanTitle: document.getElementById('paymentPlanTitle'),
+        paymentQrCode: document.getElementById('paymentQrCode'),
+        paymentUpiId: document.getElementById('paymentUpiId'),
+        screenshotInput: document.getElementById('screenshotInput'),
+        fileName: document.getElementById('fileName'),
+        submitPaymentButton: document.getElementById('submitPaymentButton'),
+        bottomBannerAd: document.getElementById('bottomBannerAd'),
+        playerHandle: document.getElementById('playerHandle'),
+    };
+    
+    // #################### STORAGE MANAGER ####################
+
+    const StorageManager = {
+        get(key, defaultValue = null) {
+            const item = localStorage.getItem(key);
+            if (item === null || item === undefined) {
+                return defaultValue;
+            }
+            try {
+                // Attempt to parse the item
+                return JSON.parse(item);
+            } catch (error) {
+                // If parsing fails, log the error and return the default value
+                console.error(`Error parsing JSON from localStorage for key "${key}":`, error);
+                console.warn(`Returning default value for key "${key}".`);
+                return defaultValue;
+            }
+        },
+        set(key, value) {
+            localStorage.setItem(key, JSON.stringify(value));
+        },
+        init() {
+            if (!localStorage.getItem('app_initialized')) {
+                this.set('songs', [
+                    { id: 1, title: 'Peaceful Morning', artist: 'Relaxing Records', section: 'Trending Now', audio: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3', banner: 'https://i.scdn.co/image/ab67616d0000b273e4c9339a4231a473e0a2c0c9' },
+                    { id: 2, title: 'City Lights', artist: 'UrbanGroove', section: 'New Releases', audio: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3', banner: 'https://i.scdn.co/image/ab67616d0000b2738b52c6bF3D68F2C74563C3A7' },
+                    { id: 3, title: 'Ocean Breath', artist: 'Nature Sounds', section: 'Trending Now', audio: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3', banner: 'https://i.scdn.co/image/ab67616d0000b2733b5e4d2d4c80e1a12a76f7b8' },
+                    { id: 4, title: 'Retro Future', artist: 'Synthwave Mania', section: 'Synthwave Hits', audio: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3', banner: 'https://i.scdn.co/image/ab67616d0000b2731c34b6b64b5b4e8c1b2f2c8d' },
+                    { id: 5, title: 'Acoustic Feels', artist: 'Indie Folk', section: 'New Releases', audio: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-5.mp3', banner: 'https://i.scdn.co/image/ab67616d0000b2733b93994a781443657a8a192d' },
+                    { id: 6, title: 'Lo-Fi Chill', artist: 'Study Beats', section: 'Trending Now', audio: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-6.mp3', banner: 'https://i.scdn.co/image/ab67616d0000b273f4b23253a005be2156828c46' }
+                ]);
+                this.set('banners', [
+                    { id: 1, imageUrl: 'https://i.scdn.co/image/ab67706f00000002f5a251f23a355f368f54700c', link: '#' },
+                    { id: 2, imageUrl: 'https://i.scdn.co/image/ab67706f000000021b6a1b7e4f1a1b1a1b1b1b1b', link: '#' },
+                ]);
+                this.set('user', { id: `user_${new Date().getTime()}`, isPremium: false, likes: [] });
+                this.set('admin_settings', { upiId: 'admin@upi', qrCodeUrl: 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=pay-here', monthlyPrice: 99, yearlyPrice: 999 });
+                this.set('premium_requests', []);
+                this.set('theme', 'dark');
+                localStorage.setItem('app_initialized', 'true');
+            }
+        }
+    };
+
+    // #################### STATE ####################
+    
+    let appState = {
+        songs: [],
+        currentUser: null,
+        adminSettings: null,
+        currentSong: null,
+        playlist: [],
+        currentSongIndex: -1,
+        isAudioContextUnlocked: false,
+        pendingScreenshot: null,
+        selectedPlan: null,
+    };
+
+    // #################### UI FUNCTIONS ####################
+
+    const UI = {
+        renderSongs(songsToRender) {
+            const sections = {};
+            if(songsToRender && Array.isArray(songsToRender)) {
+                songsToRender.forEach(song => {
+                    if (!sections[song.section]) {
+                        sections[song.section] = [];
+                    }
+                    sections[song.section].push(song);
+                });
+            }
+
+            dom.songSectionsContainer.innerHTML = '';
+            for (const sectionTitle in sections) {
+                const sectionEl = document.createElement('section');
+                sectionEl.className = 'song-section';
+                
+                const titleEl = document.createElement('h2');
+                titleEl.className = 'section-title';
+                titleEl.textContent = sectionTitle;
+                sectionEl.appendChild(titleEl);
+
+                const gridEl = document.createElement('div');
+                gridEl.className = 'song-grid';
+                
+                sections[sectionTitle].forEach(song => {
+                    const songItem = document.createElement('div');
+                    songItem.className = 'song-item';
+                    songItem.dataset.songId = song.id;
+                    songItem.innerHTML = `
+                        <img src="${song.banner}" alt="${song.title}" class="song-item-banner">
+                        <div class="song-item-info">
+                            <p class="song-item-title">${song.title}</p>
+                            <p class="song-item-artist">${song.artist}</p>
+                        </div>
+                    `;
+                    songItem.addEventListener('click', () => {
+                        Player.startPlaylist(songsToRender, song.id);
+                    });
+                    gridEl.appendChild(songItem);
+                });
+                sectionEl.appendChild(gridEl);
+                dom.songSectionsContainer.appendChild(sectionEl);
+            }
+        },
+
+        renderBanners(banners) {
+            if(!banners || !Array.isArray(banners)) return;
+            dom.bannerSlides.innerHTML = banners.map(banner => `
+                <div class="banner-slide">
+                    <a href="${banner.link}"><img src="${banner.imageUrl}" alt="Promotional Banner"></a>
+                </div>
+            `).join('');
+            if (banners.length > 1) {
+                setInterval(() => {
+                    const slides = dom.bannerSlides;
+                    if (slides.children.length === 0) return;
+                    const firstSlide = slides.children[0];
+                    slides.style.transition = 'transform 0.5s ease-in-out';
+                    slides.style.transform = `translateX(-${firstSlide.clientWidth}px)`;
+                    setTimeout(() => {
+                        slides.appendChild(firstSlide);
+                        slides.style.transition = 'none';
+                        slides.style.transform = 'translateX(0)';
+                    }, 500);
+                }, 3000);
+            }
+        },
+
+        setTheme(theme) {
+            document.body.classList.toggle('light-mode', theme === 'light');
+            dom.themeSwitcher.innerHTML = theme === 'light' ? '&#127769;' : '&#9728;'; // Moon/Sun
+            StorageManager.set('theme', theme);
+        },
+
+        togglePlayer(show) {
+            if (show) {
+                 const playerHeight = dom.bottomSheetPlayer.offsetHeight > 0 ? dom.bottomSheetPlayer.offsetHeight : 280;
+                 document.documentElement.style.setProperty('--bottom-player-height', `${playerHeight}px`);
+                 dom.bottomSheetPlayer.classList.add('active');
+            } else {
+                 document.documentElement.style.setProperty('--bottom-player-height', `0px`);
+                 dom.bottomSheetPlayer.classList.remove('active');
+            }
+        },
+
+        updatePlayer(song) {
+            dom.playerAlbumArt.src = song.banner;
+            dom.playerSongTitle.textContent = song.title;
+            dom.playerSongArtist.textContent = song.artist;
+            dom.likeButton.classList.toggle('liked', appState.currentUser.likes.includes(song.id));
+        },
+
+        formatTime(seconds) {
+            const min = Math.floor(seconds / 60);
+            const sec = Math.floor(seconds % 60);
+            return `${min}:${sec < 10 ? '0' : ''}${sec}`;
+        },
+        
+        showModal(modalName) {
+            if(dom.modals[modalName]) dom.modals[modalName].classList.add('active');
+        },
+        
+        hideModal(modalName) {
+            if(dom.modals[modalName]) dom.modals[modalName].classList.remove('active');
+        },
+        
+        showAd(type) {
+            if (appState.currentUser.isPremium) return;
+            
+            if (type === 'popup') {
+                this.showModal('popupAd');
+                setTimeout(() => this.hideModal('popupAd'), 5000);
+            } else if (type === 'banner') {
+                dom.bottomBannerAd.classList.remove('hidden');
+            }
+        },
+        
+        hideAds() {
+            dom.bottomBannerAd.classList.add('hidden');
+        },
+        
+        renderPlans() {
+            const { monthlyPrice, yearlyPrice } = appState.adminSettings;
+            dom.plansContainer.innerHTML = `
+                <div class="plan" data-plan="Monthly" data-price="${monthlyPrice}">
+                    <h3>Monthly</h3>
+                    <p class="price">₹${monthlyPrice || 'N/A'}</p>
+                    <p>Get unlimited access for 1 month.</p>
+                </div>
+                <div class="plan" data-plan="Yearly" data-price="${yearlyPrice}">
+                    <h3>Yearly</h3>
+                    <p class="price">₹${yearlyPrice || 'N/A'}</p>
+                    <p>Save money with a yearly plan.</p>
+                </div>
+            `;
+        }
+    };
+    
+    // #################### PLAYER LOGIC ####################
+
+    const Player = {
+        init() {
+            dom.audioPlayer.addEventListener('timeupdate', this.onTimeUpdate);
+            dom.audioPlayer.addEventListener('loadedmetadata', this.onLoadedMetadata);
+            dom.audioPlayer.addEventListener('ended', this.playNext);
+            dom.audioPlayer.addEventListener('play', () => dom.playerAlbumArt.classList.add('playing'));
+            dom.audioPlayer.addEventListener('pause', () => dom.playerAlbumArt.classList.remove('playing'));
+
+            dom.playPauseButton.addEventListener('click', this.togglePlayPause);
+            dom.progressBar.addEventListener('input', this.seek);
+            dom.prevButton.addEventListener('click', this.playPrev);
+            dom.nextButton.addEventListener('click', this.playNext);
+            dom.likeButton.addEventListener('click', this.handleLike);
+            dom.downloadButton.addEventListener('click', this.handleDownload);
+        },
+        
+        startPlaylist(playlist, startSongId) {
+            appState.playlist = playlist;
+            const startIndex = playlist.findIndex(s => s.id === startSongId);
+            if (startIndex !== -1) {
+                appState.currentSongIndex = startIndex;
+                this.loadSong(playlist[startIndex]);
+            }
+        },
+
+        loadSong(song) {
+            appState.currentSong = song;
+            UI.updatePlayer(song);
+            dom.audioPlayer.src = song.audio;
+            this.play();
+            UI.togglePlayer(true);
+            UI.showAd('popup');
+        },
+
+        play() {
+            if (!appState.isAudioContextUnlocked) return;
+            dom.audioPlayer.play();
+            dom.playPauseButton.innerHTML = '&#10074;&#10074;'; // Pause icon
+        },
+
+        pause() {
+            dom.audioPlayer.pause();
+            dom.playPauseButton.innerHTML = '&#9658;'; // Play icon
+        },
+
+        togglePlayPause() {
+            if (!appState.currentSong) return;
+            if (dom.audioPlayer.paused) {
+                Player.play();
+            } else {
+                Player.pause();
+            }
+        },
+
+        playNext() {
+            if (appState.playlist.length === 0) return;
+            appState.currentSongIndex = (appState.currentSongIndex + 1) % appState.playlist.length;
+            Player.loadSong(appState.playlist[appState.currentSongIndex]);
+        },
+        
+        playPrev() {
+            if (appState.playlist.length === 0) return;
+            appState.currentSongIndex = (appState.currentSongIndex - 1 + appState.playlist.length) % appState.playlist.length;
+            Player.loadSong(appState.playlist[appState.currentSongIndex]);
+        },
+
+        seek(e) {
+            if (!dom.audioPlayer.duration) return;
+            dom.audioPlayer.currentTime = (e.target.value / 100) * dom.audioPlayer.duration;
+        },
+
+        onTimeUpdate() {
+            const { currentTime, duration } = dom.audioPlayer;
+            if (duration) {
+                dom.progressBar.value = (currentTime / duration) * 100;
+                dom.currentTime.textContent = UI.formatTime(currentTime);
+            }
+        },
+
+        onLoadedMetadata() {
+            dom.totalDuration.textContent = UI.formatTime(dom.audioPlayer.duration);
+        },
+        
+        handleGatedFeature(callback) {
+            if (appState.currentUser.isPremium) {
+                callback();
+            } else {
+                UI.showModal('premium');
+            }
+        },
+        
+        handleLike() {
+            if (!appState.currentSong) return;
+            Player.handleGatedFeature(() => {
+                const songId = appState.currentSong.id;
+                const likedIndex = appState.currentUser.likes.indexOf(songId);
+                
+                if (likedIndex > -1) {
+                    appState.currentUser.likes.splice(likedIndex, 1);
+                } else {
+                    appState.currentUser.likes.push(songId);
+                }
+                StorageManager.set('user', appState.currentUser);
+                dom.likeButton.classList.toggle('liked', likedIndex === -1);
+            });
+        },
+        
+        handleDownload() {
+             if (!appState.currentSong) return;
+            Player.handleGatedFeature(() => {
+                const song = appState.currentSong;
+                const link = document.createElement('a');
+                link.href = song.audio;
+                link.download = `${song.title} - ${song.artist}.mp3`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            });
+        }
+    };
+    
+    // #################### APP LOGIC & INITIALIZATION ####################
+
+    const App = {
+        init() {
+            StorageManager.init();
+            
+            appState.songs = StorageManager.get('songs', []);
+            appState.currentUser = StorageManager.get('user', { id: `user_${new Date().getTime()}`, isPremium: false, likes: [] });
+            appState.adminSettings = StorageManager.get('admin_settings', { upiId: 'admin@upi', qrCodeUrl: '', monthlyPrice: 99, yearlyPrice: 999 });
+            const banners = StorageManager.get('banners', []);
+            const theme = StorageManager.get('theme', 'dark');
+            
+            UI.setTheme(theme);
+            UI.renderBanners(banners);
+            UI.renderSongs(appState.songs);
+            UI.renderPlans();
+            
+            this.checkPremiumStatus();
+            
+            Player.init();
+            
+            this.addEventListeners();
+        },
+        
+        addEventListeners() {
+            dom.loaderWrapper.addEventListener('click', this.unlockAudio, { once: true });
+            
+            dom.themeSwitcher.addEventListener('click', () => {
+                const newTheme = document.body.classList.contains('light-mode') ? 'dark' : 'light';
+                UI.setTheme(newTheme);
+            });
+            
+            dom.searchInput.addEventListener('input', (e) => {
+                const searchTerm = e.target.value.toLowerCase();
+                const filteredSongs = appState.songs.filter(s => 
+                    s.title.toLowerCase().includes(searchTerm) ||
+                    s.artist.toLowerCase().includes(searchTerm) ||
+                    s.section.toLowerCase().includes(searchTerm)
+                );
+                UI.renderSongs(filteredSongs);
+            });
+
+            // Modal close buttons
+            document.querySelectorAll('.modal-close').forEach(btn => {
+                btn.addEventListener('click', () => UI.hideModal(btn.dataset.modal));
+            });
+
+            dom.plansContainer.addEventListener('click', e => {
+                const planEl = e.target.closest('.plan');
+                if (planEl) this.selectPlan(planEl.dataset.plan);
+            });
+            
+            dom.screenshotInput.addEventListener('change', async (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    dom.fileName.textContent = file.name;
+                    appState.pendingScreenshot = await this.readFileAsDataURL(file);
+                    dom.submitPaymentButton.disabled = false;
+                }
+            });
+            
+            dom.submitPaymentButton.addEventListener('click', this.submitForApproval);
+            dom.playerHandle.addEventListener('click', () => UI.togglePlayer(false));
+        },
+        
+        unlockAudio() {
+            dom.audioPlayer.play().catch(() => {});
+            dom.audioPlayer.pause();
+            appState.isAudioContextUnlocked = true;
+            dom.loaderWrapper.classList.add('hidden');
+        },
+        
+        checkPremiumStatus() {
+            // Refresh user data from storage in case admin approved it
+            appState.currentUser = StorageManager.get('user');
+            if (appState.currentUser.isPremium) {
+                UI.hideAds();
+            } else {
+                UI.showAd('banner');
+            }
+        },
+        
+        selectPlan(planName) {
+            const settings = appState.adminSettings;
+            const price = planName === 'Monthly' ? settings.monthlyPrice : settings.yearlyPrice;
+            
+            dom.paymentPlanTitle.textContent = `${planName} Plan - ₹${price}`;
+            dom.paymentQrCode.src = settings.qrCodeUrl;
+            dom.paymentUpiId.textContent = `UPI ID: ${settings.upiId}`;
+            
+            appState.selectedPlan = { name: planName, price: price };
+            
+            UI.hideModal('premium');
+            UI.showModal('payment');
+        },
+        
+        readFileAsDataURL(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        },
+
+        submitForApproval() {
+            if (!appState.pendingScreenshot) {
+                alert('Please upload a screenshot first.');
+                return;
+            }
+
+            const newRequest = {
+                userId: appState.currentUser.id,
+                plan: appState.selectedPlan.name,
+                screenshot: appState.pendingScreenshot,
+                date: new Date().toISOString()
+            };
+            
+            // Get current requests and add the new one
+            const requests = StorageManager.get('premium_requests', []);
+            requests.push(newRequest);
+            StorageManager.set('premium_requests', requests);
+            
+            appState.pendingScreenshot = null;
+            dom.submitPaymentButton.disabled = true;
+            dom.fileName.textContent = '';
+            dom.screenshotInput.value = '';
+            
+            UI.hideModal('payment');
+            alert('Your request has been submitted for approval!');
+        },
+    };
+    
+    // Kickstart the application
+    App.init();
+});
+</script>
+
+</body>
+</html>
